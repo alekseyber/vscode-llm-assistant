@@ -159,6 +159,16 @@ function main() {
   const wanted = only ? new Set(only.slice('--only='.length).split(',').map((s) => s.trim())) : undefined;
   const config = JSON.parse(fs.readFileSync(CONFIG, 'utf-8'));
 
+  // База проверяется только на свежей сборке. Без этого шага «красная база» может означать
+  // не сломанный тест, а out/ от убитого прогона: .ts восстановлены, а JS остался мутантом —
+  // в том числе если процесс убили между восстановлением исходника и финальной пересборкой.
+  const baseBuild = compile();
+  if (baseBuild.code !== 0) {
+    console.error('[mutation] сборка не прошла — база не проверялась, мутации бессмысленны');
+    console.error(baseBuild.stdout.slice(-800));
+    process.exit(2);
+  }
+
   const baseline = unitTests();
   if (baseline.code !== 0) {
     console.error('[mutation] база красная — мутации бессмысленны, сначала почините тесты');
